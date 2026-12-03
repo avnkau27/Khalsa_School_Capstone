@@ -14,17 +14,20 @@ async function loadUser() {
   const roleButton = document.getElementById('nav-role');
   const userLabel = document.getElementById('nav-user');
   const flyerLink = document.getElementById('flyer-nav-link');
+  const notificationsButton = document.getElementById('nav-notifications');
 
   if (!currentUser) {
     loginButton?.classList.remove('hidden');
     logoutButton?.classList.add('hidden');
     roleButton?.classList.add('hidden');
     userLabel?.classList.add('hidden');
+    notificationsButton?.classList.add('hidden');
   } else {
     loginButton?.classList.add('hidden');
     logoutButton?.classList.remove('hidden');
     roleButton?.classList.remove('hidden');
     userLabel?.classList.remove('hidden');
+    notificationsButton?.classList.remove('hidden');
     if (userLabel) userLabel.textContent = `${currentUser.name} · ${currentUser.role}`;
   }
 

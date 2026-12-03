@@ -73,6 +73,13 @@ app.get('/flyer.html', (req, res, next) => {
   next();
 });
 
+app.get('/notifications.html', (req, res, next) => {
+  if (!req.isAuthenticated() || req.user.role !== 'admin') {
+    return res.redirect('/');
+  }
+  next();
+});
+
 app.use(express.static('public'));
 app.use('/vendor', express.static('node_modules'));
 
