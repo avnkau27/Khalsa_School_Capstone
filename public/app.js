@@ -342,22 +342,209 @@ async function setupPhotoGallery(eventId) {
 }
 
 function setupLangarPage() {
+  const STORAGE_KEY = 'sgss_langar_bookings_v1';
+  let selectedDateKey = null;
+  let toastTimeout = null;
+
+  function loadBookings() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch (err) {
+      console.error('Failed to read Langar bookings:', err);
+      return {};
+    }
+  }
+
+  function saveBookings(bookings) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(bookings));
+    } catch (err) {
+      console.error('Failed to save Langar bookings:', err);
+    }
+  }
+
+  function showNotification(message) {
+    const toast = document.getElementById('langar-toast');
+    const toastMsg = document.getElementById('langar-toast-message');
+    if (!toast || !toastMsg) return;
+
+    toastMsg.textContent = message;
+    toast.classList.remove('hidden');
+
+    if (toastTimeout) clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => {
+      toast.classList.add('hidden');
+    }, 4500);
+  }
+
+  function isSundayApproved(entry) {
+    if (!entry) return false;
+    if (entry.status === 'approved') return true;
+    return Array.isArray(entry.requests) && entry.requests.some((req) => req.status === 'approved');
+  }
+
+  function hasInProgressRequest(entry) {
+    if (!entry) return false;
+    if (entry.status === 'in_progress') return true;
+    return Array.isArray(entry.requests) && entry.requests.some((req) => req.status === 'in_progress');
+  }
+
   import('/vendor/date-fns/nextSunday.js').then(async ({ nextSunday }) => {
     const [{ addWeeks }, { format }] = await Promise.all([
       import('/vendor/date-fns/addWeeks.js'),
       import('/vendor/date-fns/format.js'),
     ]);
+
     const list = document.getElementById('sundays-list');
-    if (!list) return;
-    let firstSunday = nextSunday(new Date());
-    list.innerHTML = '';
-    for (let i = 0; i < 8; i++) {
-      const sunday = addWeeks(firstSunday, i);
-      const item = document.createElement('li');
-      item.className = 'flex items-center justify-between p-4 rounded-xl bg-emerald-50 border border-emerald-200';
-      item.innerHTML = `<span class="font-medium text-emerald-900">${format(sunday, 'EEEE, MMMM d, yyyy')}</span><span class="text-xs font-bold px-2 py-1 rounded bg-emerald-600 text-white">Available</span>`;
-      list.appendChild(item);
+    const modal = document.getElementById('langar-modal');
+    const modalDate = document.getElementById('langar-modal-date');
+    const closeBtn = document.getElementById('langar-modal-close');
+    const cancelBtn = document.getElementById('langar-modal-cancel');
+    const form = document.getElementById('langar-booking-form');
+
+    if (!list || !modal || !form) return;
+
+    const firstSunday = nextSunday(new Date());
+
+    function openModal(dateKey, formattedDate) {
+      selectedDateKey = dateKey;
+      if (modalDate) modalDate.textContent = formattedDate;
+      form.reset();
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('seva-name')?.focus();
     }
+
+    function closeModal() {
+      selectedDateKey = null;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function renderSchedule() {
+      const bookings = loadBookings();
+      list.innerHTML = '';
+
+      let visibleCount = 0;
+
+      for (let i = 0; i < 8; i++) {
+        const sunday = addWeeks(firstSunday, i);
+        const dateKey = format(sunday, 'yyyy-MM-dd');
+        const formattedDate = format(sunday, 'EEEE, MMMM d, yyyy');
+        const entry = bookings[dateKey];
+
+        // Remove approved dates from the schedule
+        if (isSundayApproved(entry)) {
+          continue;
+        }
+
+        visibleCount += 1;
+        const isInProgress = hasInProgressRequest(entry);
+
+        const row = document.createElement('li');
+        row.className = 'flex items-center gap-3';
+
+        const box = document.createElement('div');
+        box.className = isInProgress
+          ? 'flex-1 flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-amber-50/80 border border-amber-200 transition'
+          : 'flex-1 flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-emerald-50/70 hover:bg-emerald-50 border border-emerald-200 transition';
+
+        const leftInfo = document.createElement('div');
+        leftInfo.className = 'flex flex-wrap items-center gap-3';
+
+        const dateSpan = document.createElement('span');
+        dateSpan.className = isInProgress
+          ? 'font-semibold text-amber-950'
+          : 'font-semibold text-emerald-950';
+        dateSpan.textContent = formattedDate;
+
+        const badge = document.createElement('span');
+        badge.className = isInProgress
+          ? 'text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-200 text-amber-900'
+          : 'text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-600 text-white';
+        badge.textContent = isInProgress ? 'In progress' : 'Available';
+
+        leftInfo.append(dateSpan, badge);
+        box.appendChild(leftInfo);
+
+        const bookBtn = document.createElement('button');
+        bookBtn.type = 'button';
+        bookBtn.className =
+          'shrink-0 px-4 py-2 rounded-xl bg-indigo-900 hover:bg-indigo-800 text-white text-sm font-semibold shadow-2xs transition';
+        bookBtn.textContent = 'Book';
+        bookBtn.addEventListener('click', () => openModal(dateKey, formattedDate));
+
+        row.append(box, bookBtn);
+        list.appendChild(row);
+      }
+
+      if (visibleCount === 0) {
+        const empty = document.createElement('li');
+        empty.className = 'p-6 rounded-xl bg-slate-50 border border-slate-200 text-center text-sm text-slate-500';
+        empty.textContent = 'All upcoming Sundays in this window have been booked and approved.';
+        list.appendChild(empty);
+      }
+    }
+
+    closeBtn?.addEventListener('click', closeModal);
+    cancelBtn?.addEventListener('click', closeModal);
+
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeModal();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
+        closeModal();
+      }
+    });
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!selectedDateKey) return;
+
+      const formData = new FormData(form);
+      const name = String(formData.get('name') || '').trim();
+      const phone = String(formData.get('phone') || '').trim();
+      const email = String(formData.get('email') || '').trim();
+
+      if (!name || !phone || !email) return;
+
+      const bookings = loadBookings();
+      const existing = bookings[selectedDateKey];
+      const existingRequests = Array.isArray(existing?.requests)
+        ? existing.requests
+        : existing?.name
+          ? [{
+              status: existing.status || 'in_progress',
+              name: existing.name,
+              phone: existing.phone,
+              email: existing.email,
+              submittedAt: existing.submittedAt || new Date().toISOString(),
+            }]
+          : [];
+
+      existingRequests.push({
+        status: 'in_progress',
+        name,
+        phone,
+        email,
+        submittedAt: new Date().toISOString(),
+      });
+
+      bookings[selectedDateKey] = {
+        status: 'in_progress',
+        requests: existingRequests,
+      };
+      saveBookings(bookings);
+
+      closeModal();
+      renderSchedule();
+      showNotification('Your Langar Seva booking has been sent to administration to review!');
+    });
+
+    renderSchedule();
   }).catch((error) => console.error('Langar schedule error:', error));
 }
 
