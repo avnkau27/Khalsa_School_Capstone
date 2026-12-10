@@ -50,6 +50,9 @@ async function logout() {
 }
 
 function setupNav() {
+  document.getElementById('nav-notifications')?.addEventListener('click', async () => {
+    window.location.href = '/notifications.html';
+  });
   document.getElementById('nav-login')?.addEventListener('click', () => {
     window.location.href = '/auth/google';
   });
@@ -58,6 +61,7 @@ function setupNav() {
   loadUser();
 }
 
+//Multiple image swping carousel for events page
 function setupCarousel() {
   const slides = [...document.querySelectorAll('.carousel-slide')];
   const dots = [...document.querySelectorAll('.carousel-dots button')];
@@ -82,6 +86,7 @@ async function loadPageFeatures() {
   if (page === 'events') await setupEventsPage();
   if (page === 'langar') setupLangarPage();
   if (page === 'flyer') setupFlyerPage();
+  if(page === 'notifications') setupNotificationsPage();
 }
 
 async function setupEventsPage() {
@@ -162,6 +167,7 @@ async function setupEventsPage() {
   await loadPhotos();
 }
 
+
 function setupLangarPage() {
   import('/vendor/date-fns/nextSunday.js').then(async ({ nextSunday }) => {
     const [{ addWeeks }, { format }] = await Promise.all([
@@ -224,6 +230,20 @@ async function setupFlyerPage() {
     link.href = dataUrl;
     link.click();
   });
+}
+
+async function setupNotificationsPage() {
+  await loadUser();
+  if (!currentUser || currentUser.role !== 'admin') {
+    window.location.href = '/';
+    return;
+  }
+
+
+  
+  //elements to be added
+  document.getElementById('notifications-list')?.classList.remove('hidden');
+  
 }
 
 loadPageFeatures();

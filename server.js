@@ -15,10 +15,12 @@ const { sequelize, User, Photo } = require('./db');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+
 // Security & parsing middleware (CSP disabled so Tailwind CDN & inline scripts run smoothly in prototype)
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(cors({ origin: 'http://localhost:3000', credentials: true }));
 app.use(express.json());
+
 
 // Session & Passport Google OAuth 2.0 setup
 app.use(
@@ -94,6 +96,7 @@ const s3 = new S3Client({
   },
 });
 
+
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 const upload = multer({ storage: multer.memoryStorage() });
 
@@ -104,6 +107,7 @@ function requireAdmin(req, res, next) {
   }
   next();
 }
+
 
 // --- AUTH & RBAC ROUTES ---
 app.get('/auth/google', passport.authenticate('google', { scope: ['profile', 'email'] }));
@@ -129,6 +133,7 @@ app.post('/api/me/toggle-role', async (req, res) => {
   await req.user.save();
   res.json({ user: req.user });
 });
+
 
 // --- PHOTO UPLOAD, DB READ/WRITE, & ZIP EXPORT ROUTES ---
 app.get('/api/photos', async (req, res) => {
@@ -207,6 +212,7 @@ app.get('/api/photos/zip', async (req, res) => {
   await archive.finalize();
 });
 
+
 // --- AI FLYER GENERATOR ROUTE (With Automatic Model Fallback, Admin Only) ---
 app.post('/api/flyer', requireAdmin, async (req, res) => {
   const { eventName, eventDate } = req.body;
@@ -235,4 +241,11 @@ sequelize.sync().then(() => {
   app.listen(PORT, () => {
     console.log(`Server running at http://localhost:${PORT}`);
   });
+});
+
+//Notifications
+app.get('/api/notifications', requireAdmin, async (req, res) => {
+  // For demonstration, return a static list of notifications
+  const notifications = await Notification.findAll({ order: [['createdAt', 'DESC']]});
+  res.json(notifications);
 });
