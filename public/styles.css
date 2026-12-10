@@ -10,11 +10,30 @@ body {
 
 .site-navbar {
   position: sticky;
-  top: 0;
+  top: 16px;
+  width: calc(100% - 32px);
+  height: 70px;
+  max-width: 80vw;
+  margin: 16px auto 0;
   z-index: 50;
-  background: rgba(49, 46, 129, 0.98);
-  color: white;
-  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.18);
+
+  /* Navy-to-black translucent gradient */
+  background: linear-gradient(
+    135deg,
+    rgba(3, 41, 98, 0.72) 0%,
+    rgba(0, 6, 21, 0.8) 100%
+  );
+
+  /* Blurs & boosts colors scrolling underneath so the gradient shifts dynamically */
+  backdrop-filter: blur(16px) saturate(180%) brightness(1.05);
+  -webkit-backdrop-filter: blur(16px) saturate(180%) brightness(1.05);
+
+  color: #f8fafc;
+  border-radius: 9999px;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  box-shadow:
+    0 10px 30px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
 .nav-link {
