@@ -7,7 +7,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="/styles.css" />
 </head>
-<body class="bg-slate-100 text-slate-900 min-h-screen" data-page="langar">
+<body class="bg-gradient-to-b from-slate-100 via-amber-50/30 to-slate-100 text-slate-900 min-h-screen" data-page="langar">
   <header class="site-navbar">
     <nav class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
       <a href="/" class="font-bold text-lg">SGSS Khalsa School</a>
@@ -23,19 +23,135 @@
           <img width="24" height="24" src="https://img.icons8.com/material-rounded/24/appointment-reminders.png" alt="Notifications" class="invert" />
         </button>
         <button id="nav-login" class="px-3 py-1.5 rounded-lg bg-white text-indigo-900 text-sm font-semibold">Login</button>
-        <button id="nav-role" class="hidden px-3 py-1.5 rounded-lg bg-amber-500 text-white text-xs font-semibold">Switch Role</button>
         <button id="nav-logout" class="hidden px-3 py-1.5 rounded-lg border border-indigo-300 text-xs font-semibold">Logout</button>
       </div>
     </nav>
   </header>
 
-  <main class="max-w-5xl mx-auto px-4 sm:px-6 py-8">
-    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8">
-      <h1 class="text-3xl font-bold text-indigo-950 mb-2">Langar Seva Sunday Schedule</h1>
-      <p class="text-sm text-slate-500 mb-6">Upcoming Sundays available for Langar Seva.</p>
-      <ul id="sundays-list" class="space-y-3"></ul>
+  <main class="max-w-4xl mx-auto px-4 sm:px-6 py-10">
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200/90 overflow-hidden">
+      <div class="px-6 sm:px-8 py-6 bg-gradient-to-r from-indigo-950 via-indigo-900 to-slate-900 text-white">
+        <h1 class="text-2xl sm:text-3xl font-bold">Khalsa School Sunday Langar Seva Schedule</h1>
+        <p class="text-sm text-indigo-100/90 mt-1.5">
+          Select an open Sunday to submit a Langar Seva request. Admins will review all submissions before approving.
+        </p>
+      </div>
+
+      <div class="p-6 sm:p-8">
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-slate-100 text-xs text-slate-500">
+          <span>Upcoming Sundays</span>
+          <div class="flex items-center gap-4">
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+              Available
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-300"></span>
+              In progress
+            </span>
+          </div>
+        </div>
+
+        <ul id="sundays-list" class="space-y-3"></ul>
+      </div>
     </section>
   </main>
+
+  <!-- Booking Modal -->
+  <div
+    id="langar-modal"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="langar-modal-title"
+  >
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
+      <div class="px-6 py-4 bg-indigo-950 text-white flex items-center justify-between">
+        <div>
+          <h2 id="langar-modal-title" class="text-lg font-bold">Book Langar Seva</h2>
+          <p id="langar-modal-date" class="text-xs text-amber-300 font-medium mt-0.5"></p>
+        </div>
+        <button
+          id="langar-modal-close"
+          type="button"
+          class="text-indigo-200 hover:text-white text-xl leading-none px-2 py-1 rounded-lg"
+          aria-label="Close booking modal"
+        >
+          &times;
+        </button>
+      </div>
+
+      <form id="langar-booking-form" class="p-6 space-y-4">
+        <div>
+          <label for="seva-name" class="block text-sm font-medium text-slate-700 mb-1">Full Name</label>
+          <input
+            id="seva-name"
+            name="name"
+            type="text"
+            required
+            placeholder="Full Name"
+            class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+          />
+        </div>
+
+        <div>
+          <label for="seva-phone" class="block text-sm font-medium text-slate-700 mb-1">Phone Number</label>
+          <input
+            id="seva-phone"
+            name="phone"
+            type="tel"
+            required
+            placeholder="(XXX)-XXX-XXX"
+            class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+          />
+        </div>
+
+        <div>
+          <label for="seva-email" class="block text-sm font-medium text-slate-700 mb-1">Email Address</label>
+          <input
+            id="seva-email"
+            name="email"
+            type="email"
+            required
+            placeholder="Email Address"
+            class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+          />
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2.5">
+          <button
+            id="langar-modal-cancel"
+            type="button"
+            class="px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            class="px-5 py-2.5 rounded-xl bg-indigo-900 hover:bg-indigo-800 text-white text-sm font-semibold shadow-xs transition"
+          >
+            Book Seva
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Notification Toast -->
+  <div
+    id="langar-toast"
+    class="fixed bottom-5 right-5 z-50 hidden max-w-sm rounded-2xl bg-slate-900 text-white px-5 py-4 shadow-lg border border-slate-700"
+    role="status"
+    aria-live="polite"
+  >
+    <div class="flex items-start gap-3">
+      <span class="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-300 text-sm font-bold">
+        &#10003;
+      </span>
+      <p id="langar-toast-message" class="text-sm leading-snug"></p>
+    </div>
+  </div>
+
   <script src="/app.js"></script>
 </body>
 </html>
