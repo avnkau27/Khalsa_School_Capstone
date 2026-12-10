@@ -6,11 +6,18 @@ const session = require('express-session');
 const passport = require('passport');
 const GoogleStrategy = require('passport-google-oauth20').Strategy;
 const multer = require('multer');
+const { randomUUID } = require('crypto');
 const sharp = require('sharp');
 //const archiver = require('archiver');
-const { S3Client, PutObjectCommand, GetObjectCommand } = require('@aws-sdk/client-s3');
+const {
+  S3Client,
+  PutObjectCommand,
+  GetObjectCommand,
+  DeleteObjectCommand,
+} = require('@aws-sdk/client-s3');
 const { GoogleGenAI } = require('@google/genai');
-const { sequelize, User, Event, Photo } = require('./db');
+const { Op } = require('sequelize');
+const { sequelize, User, Event, UploadBatch, Photo } = require('./db');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -93,7 +100,64 @@ const s3 = new S3Client({
 });
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-const upload = multer({ storage: multer.memoryStorage() });
+const MAX_PHOTO_BATCH_BYTES = 200 * 1024 * 1024;
+const MAX_PHOTOS_PER_BATCH = 200;
+const batchMemoryStorage = {
+  _handleFile(req, file, callback) {
+    const chunks = [];
+    let fileSize = 0;
+    let batchLimitExceeded = false;
+    let completed = false;
+    const finish = (error, info) => {
+      if (completed) return;
+      completed = true;
+      callback(error, info);
+    };
+
+    file.stream.on('data', (chunk) => {
+      fileSize += chunk.length;
+      req.photoBatchBytes = (req.photoBatchBytes || 0) + chunk.length;
+      if (req.photoBatchBytes > MAX_PHOTO_BATCH_BYTES) {
+        batchLimitExceeded = true;
+        chunks.length = 0;
+      } else if (!batchLimitExceeded) {
+        chunks.push(chunk);
+      }
+    });
+    file.stream.on('error', (error) => finish(error));
+    file.stream.on('end', () => {
+      if (batchLimitExceeded) {
+        const error = new Error('Photo batch exceeds the 200 MB limit.');
+        error.code = 'LIMIT_BATCH_SIZE';
+        finish(error);
+        return;
+      }
+      finish(null, { buffer: Buffer.concat(chunks), size: fileSize });
+    });
+  },
+  _removeFile(req, file, callback) {
+    delete file.buffer;
+    callback(null);
+  },
+};
+const upload = multer({
+  storage: batchMemoryStorage,
+  limits: { files: MAX_PHOTOS_PER_BATCH },
+});
+const receivePhotoBatch = (req, res, next) => {
+  upload.array('images', MAX_PHOTOS_PER_BATCH)(req, res, (error) => {
+    if (!error) return next();
+    const tooLarge = error.code === 'LIMIT_BATCH_SIZE';
+    const tooManyFiles = ['LIMIT_FILE_COUNT', 'LIMIT_UNEXPECTED_FILE'].includes(error.code);
+    return res.status(tooLarge ? 413 : 400).json({
+      error: tooLarge
+        ? 'Photo batch exceeds the 200 MB limit.'
+        : tooManyFiles
+          ? `A batch can contain at most ${MAX_PHOTOS_PER_BATCH} photos.`
+          : error.message,
+    });
+  });
+};
 
 // RBAC Middleware
 function requireRole(...roles) {
@@ -145,7 +209,22 @@ app.get('/api/events', async (req, res) => {
     attributes: ['id', 'eventName', 'description', 'location', 'dateStart', 'dateEnd', 'isPublished'],
     order: [['dateStart', 'ASC']],
   });
-  res.json(events);
+  const eventIds = events.map((event) => event.id);
+  const coverPhotos = eventIds.length
+    ? await Photo.findAll({
+      where: { eventId: { [Op.in]: eventIds }, status: 'Approved' },
+      attributes: ['eventId', 'url', 'createdAt'],
+      order: [['createdAt', 'DESC']],
+    })
+    : [];
+  const coverPhotoByEvent = new Map();
+  coverPhotos.forEach((photo) => {
+    if (!coverPhotoByEvent.has(photo.eventId)) coverPhotoByEvent.set(photo.eventId, photo.url);
+  });
+  res.json(events.map((event) => ({
+    ...event.toJSON(),
+    coverPhotoUrl: coverPhotoByEvent.get(event.id) || null,
+  })));
 });
 
 app.get('/api/events/:id', async (req, res) => {
@@ -165,7 +244,8 @@ app.post('/api/events', requireAdmin, async (req, res) => {
   const description = typeof req.body.description === 'string' ? req.body.description.trim() : '';
   const location = typeof req.body.location === 'string' ? req.body.location.trim() : '';
   const dateStart = typeof req.body.dateStart === 'string' ? new Date(req.body.dateStart) : new Date(NaN);
-  const dateEnd = typeof req.body.dateEnd === 'string' ? new Date(req.body.dateEnd) : new Date(NaN);
+  const dateEndValue = typeof req.body.dateEnd === 'string' ? req.body.dateEnd.trim() : '';
+  const dateEnd = dateEndValue ? new Date(dateEndValue) : dateStart;
 
   if (!eventName || eventName.length > 255) {
     return res.status(400).json({ error: 'Event name is required and must be 255 characters or fewer.' });
@@ -173,8 +253,8 @@ app.post('/api/events', requireAdmin, async (req, res) => {
   if (location.length > 255) {
     return res.status(400).json({ error: 'Location must be 255 characters or fewer.' });
   }
-  if (Number.isNaN(dateStart.getTime()) || Number.isNaN(dateEnd.getTime()) || dateEnd <= dateStart) {
-    return res.status(400).json({ error: 'Enter valid start and end dates; the end must be after the start.' });
+  if (Number.isNaN(dateStart.getTime()) || Number.isNaN(dateEnd.getTime()) || dateEnd < dateStart) {
+    return res.status(400).json({ error: 'Enter a valid start date and an end date that is not before it.' });
   }
   if (typeof req.body.isPublished !== 'boolean') {
     return res.status(400).json({ error: 'isPublished must be true or false.' });
@@ -216,20 +296,26 @@ app.get('/api/photos', async (req, res) => {
   res.json(photos);
 });
 
-app.post('/api/photos', upload.single('image'), async (req, res) => {
+app.post('/api/photos', receivePhotoBatch, async (req, res) => {
+  let transaction;
+  const uploadedKeys = [];
   try {
-    if (!req.file) return res.status(400).json({ error: 'No image uploaded' });
+    if (!req.files?.length) return res.status(400).json({ error: 'Choose at least one image to upload.' });
     const eventId = Number(req.body.eventId);
     if (!Number.isInteger(eventId) || eventId < 1) {
       return res.status(400).json({ error: 'A valid eventId is required.' });
     }
     const title = req.body.title?.trim() || null;
     const guestName = req.isAuthenticated() ? null : (req.body.guestName?.trim() || null);
+    const description = typeof req.body.description === 'string' ? req.body.description.trim() || null : null;
     if (title && title.length > 255) {
       return res.status(400).json({ error: 'Photo title must be 255 characters or fewer.' });
     }
     if (guestName && guestName.length > 150) {
       return res.status(400).json({ error: 'Guest name must be 150 characters or fewer.' });
+    }
+    if (description && description.length > 5000) {
+      return res.status(400).json({ error: 'Photo description must be 5000 characters or fewer.' });
     }
 
     const event = await Event.findByPk(eventId);
@@ -237,34 +323,62 @@ app.post('/api/photos', upload.single('image'), async (req, res) => {
       return res.status(404).json({ error: 'Event not found.' });
     }
 
-    // Convert image to WebP using sharp
-    const webpBuffer = await sharp(req.file.buffer).resize(800).webp({ quality: 80 }).toBuffer();
-    const s3Key = `photos/${Date.now()}.webp`;
-
-    // Upload to Cloudflare R2 / MinIO
-    await s3.send(
-      new PutObjectCommand({
-        Bucket: process.env.S3_BUCKET_NAME,
-        Key: s3Key,
-        Body: webpBuffer,
-        ContentType: 'image/webp',
-      })
-    );
-
-    // Save metadata to MySQL via Sequelize
-    const photo = await Photo.create({
-      title,
-      s3Key,
-      url: `/api/photos/file/${encodeURIComponent(s3Key)}`,
+    transaction = await sequelize.transaction();
+    const batch = await UploadBatch.create({
       eventId,
       uploaderId: req.isAuthenticated() ? req.user.id : null,
       guestName,
-      status: 'Pending',
-    });
+      batchStatus: 'Pending',
+    }, { transaction });
+    const createdPhotos = [];
+    for (const file of req.files) {
+      const webpBuffer = await sharp(file.buffer).resize(800).webp({ quality: 80 }).toBuffer();
+      const s3Key = `photos/${randomUUID()}.webp`;
+      uploadedKeys.push(s3Key);
+      await s3.send(
+        new PutObjectCommand({
+          Bucket: process.env.S3_BUCKET_NAME,
+          Key: s3Key,
+          Body: webpBuffer,
+          ContentType: 'image/webp',
+        })
+      );
+      const photo = await Photo.create({
+        title: req.files.length === 1 ? title : null,
+        s3Key,
+        url: `/api/photos/file/${encodeURIComponent(s3Key)}`,
+        description,
+        eventId,
+        batchId: batch.id,
+        uploaderId: req.isAuthenticated() ? req.user.id : null,
+        guestName,
+        status: 'Pending',
+      }, { transaction });
+      createdPhotos.push(photo);
+      file.buffer = null;
+    }
 
-    res.status(201).json(photo);
+    await transaction.commit();
+    res.status(201).json({ batchId: batch.id, photos: createdPhotos });
   } catch (err) {
     console.error(err);
+    if (transaction && !transaction.finished) {
+      try {
+        await transaction.rollback();
+      } catch (rollbackError) {
+        console.error('Failed to roll back photo upload transaction:', rollbackError);
+      }
+    }
+    await Promise.all(uploadedKeys.map(async (key) => {
+      try {
+        await s3.send(new DeleteObjectCommand({
+          Bucket: process.env.S3_BUCKET_NAME,
+          Key: key,
+        }));
+      } catch (cleanupError) {
+        console.error(`Failed to clean up uploaded photo ${key}:`, cleanupError);
+      }
+    }));
     res.status(500).json({ error: 'Upload failed' });
   }
 });
