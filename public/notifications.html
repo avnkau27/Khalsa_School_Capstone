@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Notifications - SGSS Khalsa School</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+</head>
+
+<body class="bg-slate-50 text-slate-900" data-page="notifications">
+  <header class="site-navbar bg-indigo-900 text-white">
+    <nav class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <a href="/" class="font-bold text-lg">SGSS Khalsa School</a>
+
+      <div class="flex flex-wrap items-center gap-4">
+        <a class="nav-link hover:text-indigo-200" href="/">Home</a>
+        <a class="nav-link hover:text-indigo-200" href="/events.html">Events</a>
+        <a class="nav-link hover:text-indigo-200" href="/langar.html">Langar Seva</a>
+        <a id="flyer-nav-link" class="nav-link hidden hover:text-indigo-200" href="/flyer.html">AI Flyer Maker</a>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span id="nav-user" class="hidden text-xs text-indigo-100"></span>
+        <button id="nav-notifications" type="button" aria-label="Notifications" class="p-1.5 rounded-lg bg-indigo-800">
+          <img width="24" height="24" src="https://img.icons8.com/material-rounded/24/appointment-reminders.png" alt="Notifications" class="invert" />
+        </button>
+        <button id="nav-login" type="button" class="px-3 py-1.5 rounded-lg bg-white text-indigo-900 text-sm font-semibold">Login</button>
+        <button id="nav-role" type="button" class="hidden px-3 py-1.5 rounded-lg bg-amber-500 text-white text-xs font-semibold">Switch Role</button>
+        <button id="nav-logout" type="button" class="hidden px-3 py-1.5 rounded-lg border border-indigo-300 text-xs font-semibold">Logout</button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 sm:px-6 py-8">
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8">
+      
+      //sort dropdown (new and old)
+      <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4 mb-6">
+        <h1 class="text-3xl font-bold text-indigo-950">Admin Notifications</h1>
+
+        <div class="flex items-center gap-2">
+          <label for="notification-sort" class="text-sm font-medium text-slate-600">Sort by:</label>
+          <select id="notification-sort" class="text-sm border border-slate-300 rounded-lg px-3 py-1.5 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="newest" selected>Newest First</option>
+            <option value="oldest">Oldest First</option>
+          </select>
+        </div>
+
+      </div>
+
+     //Notifications List
+      <div class="space-y-8">
+        <div>
+          <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-500 mb-3">Event Photo Uploads</h2>
+          <ul id="photo-uploads-notifications" class="space-y-3">
+            <li class="text-sm text-slate-400 italic">No recent photo upload notifications.</li>
+          </ul>
+        </div>
+
+        <div>
+          <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-500 mb-3">Langar Seva</h2>
+          <ul id="langar-seva-notifications" class="space-y-3">
+            <li class="text-sm text-slate-400 italic">No recent Langar Seva notifications.</li>
+          </ul>
+        </div>
+
+        <div>
+          <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-500 mb-3">Recent Flyer Uploads</h2>
+          <ul id="flyer-uploads-notifications" class="space-y-3">
+            <li class="text-sm text-slate-400 italic">No recent flyer notifications.</li>
+          </ul>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>

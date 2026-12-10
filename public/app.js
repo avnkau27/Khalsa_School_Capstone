@@ -13,15 +13,18 @@ async function loadUser() {
   const logoutButton = document.getElementById('nav-logout');
   const userLabel = document.getElementById('nav-user');
   const flyerLink = document.getElementById('flyer-nav-link');
+  const notificationsButton = document.getElementById('nav-notifications');
 
   if (!currentUser) {
     loginButton?.classList.remove('hidden');
     logoutButton?.classList.add('hidden');
     userLabel?.classList.add('hidden');
+    notificationsButton?.classList.add('hidden');
   } else {
     loginButton?.classList.add('hidden');
     logoutButton?.classList.remove('hidden');
     userLabel?.classList.remove('hidden');
+    notificationsButton?.classList.remove('hidden');
     if (userLabel) userLabel.textContent = `${currentUser.name} · ${currentUser.role}`;
   }
 
@@ -36,6 +39,9 @@ async function logout() {
 }
 
 function setupNav() {
+  document.getElementById('nav-notifications')?.addEventListener('click', async () => {
+    window.location.href = '/notifications.html';
+  });
   document.getElementById('nav-login')?.addEventListener('click', () => {
     window.location.href = '/auth/google';
   });
@@ -43,6 +49,7 @@ function setupNav() {
   loadUser();
 }
 
+//Multiple image swping carousel for events page
 function setupCarousel() {
   const slides = [...document.querySelectorAll('.carousel-slide')];
   const dots = [...document.querySelectorAll('.carousel-dots button')];
@@ -68,6 +75,7 @@ async function loadPageFeatures() {
   if (page === 'event-photos') await setupEventPhotosPage();
   if (page === 'langar') setupLangarPage();
   if (page === 'flyer') setupFlyerPage();
+  if(page === 'notifications') setupNotificationsPage();
 }
 
 async function setupEventsPage() {
@@ -464,6 +472,7 @@ async function setupPhotoGallery(eventId) {
   }
 }
 
+
 function setupLangarPage() {
   const STORAGE_KEY = 'sgss_langar_bookings_v1';
   let selectedDateKey = null;
@@ -713,6 +722,20 @@ async function setupFlyerPage() {
     link.href = dataUrl;
     link.click();
   });
+}
+
+async function setupNotificationsPage() {
+  await loadUser();
+  if (!currentUser || currentUser.role !== 'admin') {
+    window.location.href = '/';
+    return;
+  }
+
+
+  
+  //elements to be added
+  document.getElementById('notifications-list')?.classList.remove('hidden');
+  
 }
 
 loadPageFeatures();

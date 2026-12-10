@@ -22,6 +22,7 @@ const { sequelize, User, Event, UploadBatch, Photo } = require('./db');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+
 // Security & parsing middleware (CSP disabled so Tailwind CDN & inline scripts run smoothly in prototype)
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(cors({
@@ -29,6 +30,7 @@ app.use(cors({
   credentials: true,
 }));
 app.use(express.json());
+
 
 // Session & Passport Google OAuth 2.0 setup
 app.set('trust proxy', 1);
@@ -85,6 +87,13 @@ app.get('/flyer.html', (req, res, next) => {
   next();
 });
 
+app.get('/notifications.html', (req, res, next) => {
+  if (!req.isAuthenticated() || req.user.role !== 'admin') {
+    return res.redirect('/');
+  }
+  next();
+});
+
 app.use(express.static('public'));
 app.use('/vendor', express.static('node_modules'));
 
@@ -98,6 +107,7 @@ const s3 = new S3Client({
     secretAccessKey: process.env.S3_SECRET_ACCESS_KEY,
   },
 });
+
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 const MAX_PHOTO_BATCH_BYTES = 200 * 1024 * 1024;
@@ -183,6 +193,7 @@ function requireAdmin(req, res, next) {
   }
   next();
 }
+
 
 // --- AUTH & RBAC ROUTES ---
 app.get('/auth/google', passport.authenticate('google', { scope: ['profile', 'email'] }));
@@ -272,6 +283,8 @@ app.post('/api/events', requireAdmin, async (req, res) => {
   res.status(201).json(event);
 });
 
+
+// --- PHOTO UPLOAD, DB READ/WRITE, & ZIP EXPORT ROUTES ---
 app.get('/api/photos', async (req, res) => {
   const canApprove = isPhotoApprover(req);
   const where = canApprove ? {} : { status: 'Approved' };
@@ -457,6 +470,7 @@ app.get('/api/photos/zip', async (req, res) => {
   await archive.finalize();
 });
 
+
 // --- AI FLYER GENERATOR ROUTE (With Automatic Model Fallback, Admin Only) ---
 app.post('/api/flyer', requireAdmin, async (req, res) => {
   const { eventName, eventDate } = req.body;
@@ -485,6 +499,13 @@ sequelize.authenticate().then(() => {
   app.listen(PORT, () => {
     console.log(`Server running at http://localhost:${PORT}`);
   });
+});
+
+//Notifications
+app.get('/api/notifications', requireAdmin, async (req, res) => {
+  // For demonstration, return a static list of notifications
+  const notifications = await Notification.findAll({ order: [['createdAt', 'DESC']]});
+  res.json(notifications);
 }).catch((err) => {
   console.error('Unable to connect to the database:', err);
   process.exitCode = 1;
