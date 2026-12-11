@@ -17,7 +17,7 @@ const {
 } = require('@aws-sdk/client-s3');
 const { GoogleGenAI } = require('@google/genai');
 const { Op } = require('sequelize');
-const { sequelize, User, Event, UploadBatch, Photo } = require('./db');
+const { sequelize, User, Event, UploadBatch, Photo, Notification } = require('./db');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -88,7 +88,7 @@ app.get('/flyer.html', (req, res, next) => {
 });
 
 app.get('/notifications.html', (req, res, next) => {
-  if (!req.isAuthenticated() || req.user.role !== 'admin') {
+  if (!req.isAuthenticated() || req.user.role !== 'Admin') {
     return res.redirect('/');
   }
   next();

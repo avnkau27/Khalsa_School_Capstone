@@ -24,7 +24,7 @@ async function loadUser() {
     loginButton?.classList.add('hidden');
     logoutButton?.classList.remove('hidden');
     userLabel?.classList.remove('hidden');
-    notificationsButton?.classList.remove('hidden');
+    notificationsButton?.classList.toggle('hidden', currentUser.role !== 'Admin');
     if (userLabel) userLabel.textContent = `${currentUser.name} · ${currentUser.role}`;
   }
 
@@ -732,7 +732,7 @@ async function setupFlyerPage() {
 
 async function setupNotificationsPage() {
   await loadUser();
-  if (!currentUser || currentUser.role !== 'admin') {
+  if (!currentUser || currentUser.role !== 'Admin') {
     window.location.href = '/';
     return;
   }
