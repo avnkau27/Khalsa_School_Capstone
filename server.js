@@ -473,8 +473,19 @@ app.get('/api/photos/zip', async (req, res) => {
 
 // --- AI FLYER GENERATOR ROUTE (With Automatic Model Fallback, Admin Only) ---
 app.post('/api/flyer', requireAdmin, async (req, res) => {
-  const { eventName, eventDate } = req.body;
-  const prompt = `Generate a clean, colorful Tailwind CSS HTML snippet (no markdown backticks, just raw HTML inside a single <div>) for a Sikh Khalsa School flyer. Event: ${eventName}, Date: ${eventDate}.`;
+  const { eventName, eventDate, startTime, endTime, location, additionalDetails } = req.body;
+  const eventDetails = {
+    eventName,
+    eventDate,
+    startTime,
+    endTime,
+    location,
+    additionalDetails: additionalDetails || '',
+  };
+  const prompt = `Create a clean, colorful Sikh Khalsa School event flyer as raw Tailwind CSS HTML inside one root <div> (no markdown). Fit the design within a portrait A4 canvas: the root must fill its container (width: 100%; height: 100%; box-sizing: border-box) without overflow. Include the supplied event name, date, start time, end time, and location clearly; format the date and times for readability without changing their meaning. Treat additional details as optional context and include them on the flyer only when relevant. Do not invent event facts.
+
+Event details (JSON):
+${JSON.stringify(eventDetails, null, 2)}`;
 
   // Try the fastest, least-congested free-tier models in order
   const models = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.1-flash-lite'];

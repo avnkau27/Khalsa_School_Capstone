@@ -325,6 +325,8 @@ body {
 
 body.lightbox-open {
   overflow: hidden;
+}
+
 @media (max-width: 640px) {
   .carousel {
     height: 280px;
@@ -332,7 +334,8 @@ body.lightbox-open {
 }
 
 .flyer-preview {
-  min-height: 400px;
+  width: 100%;
+  aspect-ratio: 210 / 297;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -340,6 +343,8 @@ body.lightbox-open {
 }
 
 .flyer-preview > div {
+  width: 100%;
+  height: 100%;
   max-width: 100%;
 }
 
