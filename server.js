@@ -506,4 +506,4 @@ app.get('/api/notifications', requireAdmin, async (req, res) => {
   // For demonstration, return a static list of notifications
   const notifications = await Notification.findAll({ order: [['createdAt', 'DESC']]});
   res.json(notifications);
-});
+})
