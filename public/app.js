@@ -496,20 +496,6 @@ function setupLangarPage() {
     }
   }
 
-  function showNotification(message) {
-    const toast = document.getElementById('langar-toast');
-    const toastMsg = document.getElementById('langar-toast-message');
-    if (!toast || !toastMsg) return;
-
-    toastMsg.textContent = message;
-    toast.classList.remove('hidden');
-
-    if (toastTimeout) clearTimeout(toastTimeout);
-    toastTimeout = setTimeout(() => {
-      toast.classList.add('hidden');
-    }, 4500);
-  }
-
   function isSundayApproved(entry) {
     if (!entry) return false;
     if (entry.status === 'approved') return true;
@@ -737,11 +723,112 @@ async function setupNotificationsPage() {
     return;
   }
 
+  const sortSelect = document.getElementById('notification-sort');
+  const feedback = document.getElementById('notifications-feedback');
+  const notificationLists = {
+    uploadBatchId: {
+      element: document.getElementById('photo-uploads-notifications'),
+      emptyMessage: 'No recent photo upload notifications.',
+      label: (id) => `Photo upload batch #${id}`,
+    },
+    langarBookingId: {
+      element: document.getElementById('langar-seva-notifications'),
+      emptyMessage: 'No recent Langar Seva notifications.',
+      label: (id) => `Langar booking #${id}`,
+    },
+    flyerId: {
+      element: document.getElementById('flyer-uploads-notifications'),
+      emptyMessage: 'No recent flyer notifications.',
+      label: (id) => `Flyer #${id}`,
+    },
+  };
 
-  
-  //elements to be added
-  document.getElementById('notifications-list')?.classList.remove('hidden');
-  
+  if (!sortSelect || !feedback || Object.values(notificationLists).some(({ element }) => !element)) {
+    throw new Error('The notifications page is missing required list or sorting elements.');
+  }
+
+  let notifications;
+  try {
+    const response = await fetch('/api/notifications');
+    if (!response.ok) {
+      throw new Error(`Unable to load notifications (HTTP ${response.status}).`);
+    }
+
+    notifications = await response.json();
+    if (!Array.isArray(notifications)) {
+      throw new Error('The notifications API returned an invalid response.');
+    }
+  } catch (error) {
+    console.error('Unable to load notifications:', error);
+    feedback.textContent = 'Unable to load notifications. Please refresh the page to try again.';
+    feedback.classList.remove('hidden');
+    return;
+  }
+
+  function renderNotifications() {
+    const groups = {
+      uploadBatchId: [],
+      langarBookingId: [],
+      flyerId: [],
+    };
+
+    notifications.forEach((notification) => {
+      const target = Object.keys(groups).find((key) => notification[key] != null);
+      if (!target) {
+        console.warn('Skipping notification without a recognized target:', notification.id);
+        return;
+      }
+      groups[target].push(notification);
+    });
+
+    const direction = sortSelect.value === 'oldest' ? 1 : -1;
+    Object.entries(groups).forEach(([target, items]) => {
+      const { element, emptyMessage, label } = notificationLists[target];
+      items.sort((a, b) => {
+        const timeA = new Date(a.createdAt).getTime();
+        const timeB = new Date(b.createdAt).getTime();
+        return direction * (timeA - timeB);
+      });
+
+      element.replaceChildren();
+      if (!items.length) {
+        const emptyItem = document.createElement('li');
+        emptyItem.className = 'text-sm text-slate-400 italic';
+        emptyItem.textContent = emptyMessage;
+        element.appendChild(emptyItem);
+        return;
+      }
+
+      items.forEach((notification) => {
+        const item = document.createElement('li');
+        item.className = 'rounded-lg bg-slate-50 p-3';
+
+        const title = document.createElement('p');
+        title.className = 'text-sm font-medium text-slate-800';
+        title.textContent = label(notification[target]);
+
+        const status = document.createElement('p');
+        status.className = 'mt-1 text-xs text-slate-500';
+        status.textContent = notification.isRead ? 'Read' : 'Unread';
+
+        const timestamp = document.createElement('time');
+        timestamp.className = 'mt-1 block text-xs text-slate-500';
+        const date = new Date(notification.createdAt);
+        timestamp.textContent = Number.isNaN(date.getTime())
+          ? 'Date unavailable'
+          : date.toLocaleString();
+        if (!Number.isNaN(date.getTime())) {
+          timestamp.dateTime = date.toISOString();
+        }
+
+        item.append(title, status, timestamp);
+        element.appendChild(item);
+      });
+    });
+  }
+
+  sortSelect.addEventListener('change', renderNotifications);
+  renderNotifications();
 }
 
 loadPageFeatures();
