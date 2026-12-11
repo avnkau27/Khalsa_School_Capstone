@@ -689,8 +689,14 @@ async function setupFlyerPage() {
 
   document.getElementById('flyer-form')?.addEventListener('submit', async (event) => {
     event.preventDefault();
-    const eventName = document.getElementById('flyer-event-name').value;
-    const eventDate = document.getElementById('flyer-event-date').value;
+    const flyerDetails = {
+      eventName: document.getElementById('flyer-event-name').value.trim(),
+      eventDate: document.getElementById('flyer-event-date').value,
+      startTime: document.getElementById('flyer-start-time').value,
+      endTime: document.getElementById('flyer-end-time').value,
+      location: document.getElementById('flyer-location').value.trim(),
+      additionalDetails: document.getElementById('flyer-additional-details').value.trim(),
+    };
     const preview = document.getElementById('flyer-preview');
     const button = document.getElementById('generate-flyer-btn');
     button.disabled = true;
@@ -701,7 +707,7 @@ async function setupFlyerPage() {
       const res = await fetch('/api/flyer', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ eventName, eventDate }),
+        body: JSON.stringify(flyerDetails),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to generate flyer');
